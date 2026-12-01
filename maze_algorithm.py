@@ -1,4 +1,3 @@
-
 import pygame
 import random
 from collections import deque
@@ -15,7 +14,8 @@ HUD_HEIGHT = 50
 HEIGHT = MAZE_HEIGHT + HUD_HEIGHT
 
 FPS = 60
-GENERATION_SPEED = 120
+GENERATION_SPEED = 30
+WALL_THICKNESS = 2
 
 # ---------------- COLORS ----------------
 
@@ -23,6 +23,25 @@ BACKGROUND = (25, 25, 30)
 WALL_COLOR = (230, 230, 230)
 HUD_COLOR = (40, 40, 48)
 TEXT_COLOR = (255, 255, 255)
+VISITED_COLOR = (36, 46, 68)       # faint fill for carved cells
+HEAD_COLOR = (255, 180, 50)        # the walker's current cell
+
+# ---------------- SHARED CONSTANTS ----------------
+
+# (dx, dy, direction name)
+DIRECTIONS = [
+    (0, -1, "top"),
+    (1, 0, "right"),
+    (0, 1, "bottom"),
+    (-1, 0, "left"),
+]
+
+OPPOSITE = {
+    "top": "bottom",
+    "right": "left",
+    "bottom": "top",
+    "left": "right",
+}
 
 # ---------------- CELL ----------------
 
@@ -52,71 +71,63 @@ class Maze:
             for y in range(ROWS)
         ]
 
+        # Entrance and exit of the maze
         self.start = self.grid[0][0]
         self.end = self.grid[ROWS - 1][COLS - 1]
+
+        # Where the generation algorithm begins (random)
+        self.gen_start = self.grid[random.randrange(ROWS)][random.randrange(COLS)]
 
         self.finished = False
         self.valid = False
 
-    # Get neighboring cells
-    def get_neighbors(self, cell):
-        neighbors = []
+        # Visualization state
+        self.head = None          # cell the walker is on (kill phase / hunt result)
+        self.phase = "kill"       # "kill" or "hunt"
 
-        x = cell.x
-        y = cell.y
+    # Get neighbors of a cell whose visited state matches `visited`.
+    # visited=False -> unvisited neighbors (used by the kill phase)
+    # visited=True  -> visited neighbors   (used by the hunt phase)
+    def get_neighbors(self, cell, visited=False):
+        result = []
 
-        directions = [
-            (0, -1, "top"),
-            (1, 0, "right"),
-            (0, 1, "bottom"),
-            (-1, 0, "left")
-        ]
-
-        for dx, dy, direction in directions:
-            nx = x + dx
-            ny = y + dy
+        for dx, dy, direction in DIRECTIONS:
+            nx = cell.x + dx
+            ny = cell.y + dy
 
             if 0 <= nx < COLS and 0 <= ny < ROWS:
                 neighbor = self.grid[ny][nx]
 
-                if not neighbor.visited:
-                    neighbors.append((neighbor, direction))
+                if neighbor.visited == visited:
+                    result.append((neighbor, direction))
 
-        return neighbors
+        return result
 
     # Remove the wall between two neighboring cells
     def remove_walls(self, cell1, cell2, direction):
-        opposite = {
-            "top": "bottom",
-            "right": "left",
-            "bottom": "top",
-            "left": "right"
-        }
-
         cell1.walls[direction] = False
-        cell2.walls[opposite[direction]] = False
+        cell2.walls[OPPOSITE[direction]] = False
 
     # Hunt and Kill algorithm
     def generate(self):
-        current = self.start
+        current = self.gen_start
 
         while True:
 
             # ---------------- KILL PHASE ----------------
 
+            self.phase = "kill"
+
             while current:
                 current.visited = True
+                self.head = current
 
-                neighbors = self.get_neighbors(current)
+                neighbors = self.get_neighbors(current, visited=False)
 
                 if neighbors:
                     neighbor, direction = random.choice(neighbors)
 
-                    self.remove_walls(
-                        current,
-                        neighbor,
-                        direction
-                    )
+                    self.remove_walls(current, neighbor, direction)
 
                     current = neighbor
 
@@ -127,9 +138,18 @@ class Maze:
 
             # ---------------- HUNT PHASE ----------------
 
+            self.phase = "hunt"
+            self.head = None
+
+            # Start the scan from a random row (wrapping around) so the
+            # new corridors don't always begin at the top of the maze.
+            row_offset = random.randrange(ROWS)
+
             found = False
 
-            for y in range(ROWS):
+            for i in range(ROWS):
+                y = (row_offset + i) % ROWS
+
                 for x in range(COLS):
 
                     cell = self.grid[y][x]
@@ -137,41 +157,17 @@ class Maze:
                     if cell.visited:
                         continue
 
-                    visited_neighbors = []
-
-                    directions = [
-                        (0, -1, "top"),
-                        (1, 0, "right"),
-                        (0, 1, "bottom"),
-                        (-1, 0, "left")
-                    ]
-
-                    for dx, dy, direction in directions:
-                        nx = x + dx
-                        ny = y + dy
-
-                        if 0 <= nx < COLS and 0 <= ny < ROWS:
-                            neighbor = self.grid[ny][nx]
-
-                            if neighbor.visited:
-                                visited_neighbors.append(
-                                    (neighbor, direction)
-                                )
+                    visited_neighbors = self.get_neighbors(cell, visited=True)
 
                     if visited_neighbors:
-                        neighbor, direction = random.choice(
-                            visited_neighbors
-                        )
+                        neighbor, direction = random.choice(visited_neighbors)
 
                         # Direction is from the unvisited cell
                         # towards its visited neighbor.
-                        self.remove_walls(
-                            cell,
-                            neighbor,
-                            direction
-                        )
+                        self.remove_walls(cell, neighbor, direction)
 
                         current = cell
+                        self.head = cell
                         found = True
                         break
 
@@ -184,6 +180,8 @@ class Maze:
                 break
 
             yield
+
+        self.head = None
 
         # Create entrance and exit
         self.start.walls["top"] = False
@@ -225,14 +223,7 @@ class Maze:
 
             cell = self.grid[y][x]
 
-            directions = [
-                (0, -1, "top"),
-                (1, 0, "right"),
-                (0, 1, "bottom"),
-                (-1, 0, "left")
-            ]
-
-            for dx, dy, direction in directions:
+            for dx, dy, direction in DIRECTIONS:
 
                 if not cell.walls[direction]:
                     nx = x + dx
@@ -250,8 +241,32 @@ class Maze:
         return connected and no_loops
 
     # Draw the maze
+    # Walls are drawn as rectangles extended by half the thickness on each
+    # end, so neighboring walls overlap cleanly at the corners.
     def draw(self, screen):
 
+        t = WALL_THICKNESS
+        half = t // 2
+        length = CELL_SIZE + t
+
+        # Cell fills: visited cells faintly, walker head brightly
+        for row in self.grid:
+            for cell in row:
+                if cell.visited:
+                    pygame.draw.rect(
+                        screen, VISITED_COLOR,
+                        (cell.x * CELL_SIZE, cell.y * CELL_SIZE,
+                         CELL_SIZE, CELL_SIZE)
+                    )
+
+        if self.head is not None:
+            pygame.draw.rect(
+                screen, HEAD_COLOR,
+                (self.head.x * CELL_SIZE, self.head.y * CELL_SIZE,
+                 CELL_SIZE, CELL_SIZE)
+            )
+
+        # Walls
         for row in self.grid:
             for cell in row:
 
@@ -259,31 +274,27 @@ class Maze:
                 y = cell.y * CELL_SIZE
 
                 if cell.walls["top"]:
-                    pygame.draw.line(
+                    pygame.draw.rect(
                         screen, WALL_COLOR,
-                        (x, y),
-                        (x + CELL_SIZE, y), 2
+                        (x - half, y - half, length, t)
                     )
 
                 if cell.walls["right"]:
-                    pygame.draw.line(
+                    pygame.draw.rect(
                         screen, WALL_COLOR,
-                        (x + CELL_SIZE, y),
-                        (x + CELL_SIZE, y + CELL_SIZE), 2
+                        (x + CELL_SIZE - half, y - half, t, length)
                     )
 
                 if cell.walls["bottom"]:
-                    pygame.draw.line(
+                    pygame.draw.rect(
                         screen, WALL_COLOR,
-                        (x + CELL_SIZE, y + CELL_SIZE),
-                        (x, y + CELL_SIZE), 2
+                        (x - half, y + CELL_SIZE - half, length, t)
                     )
 
                 if cell.walls["left"]:
-                    pygame.draw.line(
+                    pygame.draw.rect(
                         screen, WALL_COLOR,
-                        (x, y + CELL_SIZE),
-                        (x, y), 2
+                        (x - half, y - half, t, length)
                     )
 
 
@@ -291,8 +302,6 @@ class Maze:
 
 
 def main():
-
-    global GENERATION_SPEED
 
     pygame.init()
 
@@ -408,8 +417,11 @@ def main():
         elif paused:
             status = "PAUSED"
 
+        elif maze.phase == "hunt":
+            status = "Hunting for the next cell..."
+
         else:
-            status = "Generating..."
+            status = "Killing (random walk)..."
 
         status_text = font.render(
             status,
