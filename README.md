@@ -3,13 +3,17 @@
 
 A Python maze generator built using **Pygame** and the **Hunt and Kill algorithm**.
 
-Watch randomly generated perfect mazes come to life in real time. Control the generation speed, pause the process, and generate new mazes whenever you want.
+Watch randomly generated perfect mazes come to life in real time. The algorithm is visualized step by step, with highlighted visited cells and a moving indicator showing its current position. Control the generation speed, pause the process, and generate new mazes whenever you want.
 
 ## ✨ Features
 
-- **Hunt and Kill Algorithm** – Generates random perfect mazes.
+- **Hunt and Kill Algorithm** – Generates random perfect mazes without loops.
+- **Random Starting Position** – Each maze generation begins from a randomly selected cell.
 - **Real-time Visualization** – Watch the maze being generated step by step.
-- **Adjustable Speed** – Control the maze generation speed.
+- **Visited Cell Highlighting** – Cells are filled with a subtle color as they are visited.
+- **Walker Highlighting** – A highlighted indicator shows the current position of the algorithm.
+- **Phase Indicators** – Displays whether the algorithm is currently in the Kill or Hunt phase.
+- **Adjustable Speed** – Control how quickly the maze generates.
 - **Pause and Resume** – Pause or continue generation at any time.
 - **Restart** – Generate a completely new maze.
 - **Maze Validation** – Uses Breadth-First Search (BFS) to verify maze connectivity and ensure there are no loops.
@@ -68,7 +72,9 @@ The generation speed follows this sequence:
 
 `1 → 15 → 30 → 60 → 90 → 120 → ...`
 
-The generation speed is measured in steps per second, independently of the rendering FPS.
+The initial generation speed is **30 steps per second**.
+
+Generation speed is measured in steps per second and is independent of the rendering FPS.
 
 ## 🧠 Algorithm: Hunt and Kill
 
@@ -76,7 +82,7 @@ The Hunt and Kill algorithm is a randomized maze-generation algorithm that works
 
 ### 1. Kill Phase
 
-- Start at the initial cell.
+- Start at a randomly selected cell.
 - Mark the current cell as visited.
 - Randomly choose an unvisited neighboring cell.
 - Remove the wall between the current cell and the chosen neighbor.
@@ -92,6 +98,8 @@ The Hunt and Kill algorithm is a randomized maze-generation algorithm that works
 
 These phases repeat until every cell has been visited.
 
+The process is visualized in real time, allowing you to observe the algorithm's movement and transitions between the two phases.
+
 ## 🧪 Maze Validation
 
 The generated maze is checked using **Breadth-First Search (BFS)**.
@@ -103,6 +111,8 @@ A perfect maze must satisfy two conditions:
 
 This ensures that the maze is connected and contains no loops, meaning there is exactly one path between any two cells.
 
+The program displays a validation result after generation is complete.
+
 ## ⚙️ Configuration
 
 You can modify the following constants in `maze_algorithm.py`:
@@ -113,12 +123,16 @@ You can modify the following constants in `maze_algorithm.py`:
 | `COLS` | `25` | Number of columns |
 | `ROWS` | `18` | Number of rows |
 | `FPS` | `60` | Rendering frame rate |
-| `GENERATION_SPEED` | `120` | Initial generation speed |
+| `GENERATION_SPEED` | `30` | Initial generation speed |
+| `WALL_THICKNESS` | `2` | Thickness of maze walls |
+
+You can also customize the colors used for the background, walls, HUD, visited cells, and current walker.
 
 ## 📁 Project Structure
 
 ```text
 Maze_Hunt_and_Kill/
+│
 ├── maze_algorithm.py
 └── README.md
 ```
@@ -134,8 +148,10 @@ There are plenty of possibilities for expanding this project:
 - [ ] **Difficulty Settings** – Generate mazes with different sizes and configurations.
 - [ ] **Generation Statistics** – Display generation time, visited cells, and other useful statistics.
 - [ ] **Save and Export** – Export generated mazes as images.
-- [ ] **Step-by-Step Visualization** – Improve visualization of the algorithm's Kill and Hunt phases.
+- [X] **Step-by-Step Visualization** – Allow users to observe and control individual steps of the Kill and Hunt phases.
+- [ ] **Manual Step Control** – Allow users to advance or reverse the maze generation process one step at a time.
+- [ ] **Multiple Algorithms** – Add other maze-generation algorithms such as Recursive Backtracking, Prim's, and Kruskal's.
 
-## 📜 License
+---
 
-This project is open source. Feel free to explore, modify, and learn from it.
+Feel free to explore, modify, and learn from the project!
