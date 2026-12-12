@@ -308,6 +308,9 @@ def main():
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("Hunt and Kill Maze Generator")
 
+    # Maze area is a subsurface of the screen, created once
+    maze_surface = screen.subsurface((0, 0, WIDTH, MAZE_HEIGHT))
+
     clock = pygame.time.Clock()
     font = pygame.font.SysFont(None, 24)
 
@@ -323,7 +326,9 @@ def main():
 
     while running:
 
-        dt = clock.tick(FPS) / 1000
+        # Clamp dt so a frame hitch (e.g. dragging the window)
+        # doesn't trigger a burst of generation steps
+        dt = min(clock.tick(FPS) / 1000, 0.05)
 
         # ---------------- EVENTS ----------------
 
@@ -391,10 +396,6 @@ def main():
         # ---------------- DRAW ----------------
 
         screen.fill(BACKGROUND)
-
-        maze_surface = screen.subsurface(
-            (0, 0, WIDTH, MAZE_HEIGHT)
-        )
 
         maze_surface.fill(BACKGROUND)
         maze.draw(maze_surface)
