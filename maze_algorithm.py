@@ -345,6 +345,15 @@ def main():
                 elif event.key == pygame.K_SPACE:
                     paused = not paused
 
+                # Advance the algorithm by one step while paused
+                elif event.key == pygame.K_RIGHT:
+
+                    if paused and not maze.finished:
+                        try:
+                            next(generator)
+                        except StopIteration:
+                            pass
+
                 elif event.key == pygame.K_r:
                     maze = Maze()
                     generator = maze.generate()
@@ -438,7 +447,7 @@ def main():
         # Controls text
         controls = (
             f"Speed: {generation_speed} steps/sec | "
-            "SPACE: Pause | R: Restart | ESC: Quit"
+            "SPACE: Pause | ->: Step | R: Restart | ESC: Quit"
         )
 
         controls_text = font.render(
